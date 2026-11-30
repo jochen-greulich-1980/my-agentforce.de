@@ -186,22 +186,24 @@
   });
 
   function initEmbeddedMessaging() {
-    try { 	  
+    try {
       const urlParams = new URLSearchParams(window.location.search);
 
-	  // 1. xx-xx irgendwo im Pfad suchen (z. B. /de-de, /de-de.html, /content/x/de-at/...)
-	  let match = window.location.pathname.match(/(?:^|\/)([a-z]{2})-([a-z]{2})(?=\/|\.|$)/i);
-	
-	  // 2. Fallback: <html lang="de-DE">
-	  if (!match && document.documentElement.lang) {
-	    match = document.documentElement.lang.match(/^([a-z]{2})[-_]([a-z]{2})/i);
-	  }
+      // --- Automatische Erkennung aus dem Pfad: vorerst deaktiviert ---
+      // Sucht ein Segment "/xx-xx/" im Pfad (z. B. /de-de/ oder /content/x/de-at/...).
+      // Der abschließende "/" ist Pflicht: "/de-de" ohne Slash wird NICHT erkannt.
+      //
+      // const match = window.location.pathname.match(/\/([a-z]{2})-([a-z]{2})\//i);
+      // const languageParam = match ? match[1].toLowerCase() : 'de';
+      // const countryParam  = match ? match[2].toLowerCase() : 'de';
 
-	  const languageParam = urlParams.get('language') || (match ? match[1].toLowerCase() : 'de');
-	  const countryParam  = urlParams.get('country')  || (match ? match[2].toLowerCase() : 'de');
-	
-	  console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam);
-		
+      // --- Aktuell: Werte kommen aus den URL-Parametern ---
+      // Beispiel: index.html?language=fr&country=fr
+      const languageParam = urlParams.get('language') || 'de';
+      const countryParam  = urlParams.get('country')  || 'de';
+
+      console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam);
+
       embeddedservice_bootstrap.settings.language = languageParam;
       embeddedservice_bootstrap.init(
         '00DS800000PdtW7',
@@ -211,13 +213,13 @@
           scrt2URL: 'https://zumtobelgroupag--devagentic.sandbox.my.salesforce-scrt.com'
         }
       );
-		
+
       window.addEventListener("onEmbeddedMessagingReady", () => {
-				embeddedservice_bootstrap.prechatAPI.setHiddenPrechatFields({
-					"ZGRP_Web_Country": countryParam
-				});
-			});
-      
+        embeddedservice_bootstrap.prechatAPI.setHiddenPrechatFields({
+          "ZGRP_Web_Country": countryParam
+        });
+      });
+
     } catch (err) {
       console.error('Error loading Embedded Messaging: ', err);
     }
