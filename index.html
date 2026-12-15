@@ -225,5 +225,125 @@
     }
   }
 </script>
+
+<script>
+   /*
+   * Test page extension for User Verification in Messaging for In-App and Web (enhanced web chat).
+   * FOR THE TEST WEBSITE ONLY.
+   *
+   * Adds a small test panel below the page content:
+   *   - a text field for the test JWT (created with ZGRP_user_verification_test_token.js),
+   *   - "Login simulieren": passes the token with userVerificationAPI.setIdentityToken,
+   *   - "Logout simulieren": calls userVerificationAPI.clearSession,
+   *   - a log of the messaging events, to see whether the running conversation continues,
+   *     restarts or fails after the login.
+   *
+   * The token is pasted into the field at test time and is NOT stored in the page source.
+   *
+   * Installation: include this file (or paste its content) on the test page AFTER the existing
+   * embedded messaging script with initEmbeddedMessaging(). Nothing in the existing script changes.
+   */
+    (function addUserVerificationTestPanel() {
+      const LOGGED_EVENTS = [
+        "onEmbeddedMessagingReady",
+        "onEmbeddedMessagingConversationStarted",
+        "onEmbeddedMessagingConversationOpened",
+        "onEmbeddedMessagingConversationClosed",
+        "onEmbeddedMessagingSessionStatusUpdate",
+        "onEmbeddedMessagingIdentityTokenExpired",
+        "onEmbeddedMessagingButtonClicked",
+        "onEmbeddedMessagingWindowMinimized",
+        "onEmbeddedMessagingWindowMaximized"
+      ];
+    
+      function createPanel() {
+        const panel = document.createElement("div");
+        panel.id = "zgrp-user-verification-test";
+        panel.style.cssText =
+          "margin:24px;padding:16px;border:2px dashed #c00;font:14px Arial,sans-serif;max-width:720px;background:#fff";
+        panel.innerHTML = `
+          <strong>Test: User Verification (nur Testseite)</strong>
+          <p>JWT einfügen, Chat anonym starten, dann "Login simulieren" klicken.</p>
+          <textarea id="zgrp-test-token" rows="4" style="width:100%" placeholder="JWT hier einfügen"></textarea>
+          <div style="margin:8px 0">
+            <button type="button" id="zgrp-test-login">Login simulieren</button>
+            <button type="button" id="zgrp-test-logout">Logout simulieren</button>
+          </div>
+          <pre id="zgrp-test-log" style="white-space:pre-wrap;background:#f4f4f4;padding:8px;max-height:240px;overflow:auto"></pre>`;
+        document.body.appendChild(panel);
+      }
+    
+      function log(message) {
+        const line = `${new Date().toLocaleTimeString()}  ${message}`;
+        console.log(`[ZGRP user verification test] ${line}`);
+        const logElement = document.getElementById("zgrp-test-log");
+        if (logElement) logElement.textContent += `${line}\n`;
+      }
+    
+      function describeEvent(event) {
+        if (!event || event.detail === undefined) return "";
+        try {
+          return ` ${JSON.stringify(event.detail).slice(0, 300)}`;
+        } catch (error) {
+          return "";
+        }
+      }
+    
+      function simulateLogin() {
+        const token = document.getElementById("zgrp-test-token").value.trim();
+        if (!token) {
+          log("Kein Token eingefügt.");
+          return;
+        }
+        try {
+          embeddedservice_bootstrap.userVerificationAPI.setIdentityToken({
+            identityTokenType: "JWT",
+            identityToken: token
+          });
+          log("setIdentityToken aufgerufen.");
+        } catch (error) {
+          log(`setIdentityToken fehlgeschlagen: ${error.message}`);
+        }
+      }
+    
+      function simulateLogout() {
+        try {
+          const result =
+            embeddedservice_bootstrap.userVerificationAPI.clearSession();
+          log("clearSession aufgerufen.");
+          if (result && typeof result.then === "function") {
+            result
+              .then(() => log("clearSession abgeschlossen."))
+              .catch((error) => log(`clearSession Fehler: ${error.message}`));
+          }
+        } catch (error) {
+          log(`clearSession fehlgeschlagen: ${error.message}`);
+        }
+      }
+    
+      function start() {
+        createPanel();
+        document
+          .getElementById("zgrp-test-login")
+          .addEventListener("click", simulateLogin);
+        document
+          .getElementById("zgrp-test-logout")
+          .addEventListener("click", simulateLogout);
+        LOGGED_EVENTS.forEach((eventName) =>
+          window.addEventListener(eventName, (event) =>
+            log(`${eventName}${describeEvent(event)}`)
+          )
+        );
+        log("Testpanel bereit.");
+      }
+    
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start);
+      } else {
+        start();
+      }
+    })();
+</script>  
+  
 </body>
 </html>
