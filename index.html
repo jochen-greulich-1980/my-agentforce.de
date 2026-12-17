@@ -198,7 +198,7 @@
       // const countryParam  = match ? match[2].toLowerCase() : 'de';
 
       // --- Aktuell: Werte kommen aus den URL-Parametern ---
-      // Beispiel: index.html?language=fr&country=fr
+      // Beispiel: index.html?language=fr&country=fr&brand=Zumtobel
       const languageParam = urlParams.get('language') || 'de';
       const countryParam  = urlParams.get('country')  || 'de';
 
@@ -214,7 +214,8 @@
         return null;
       }
       const brandFromDomain = /(^|\.)thornlighting\./i.test(window.location.hostname) ? 'Thorn' : 'Zumtobel';
-      const brandParam = normalizeBrand(urlParams.get('brand')) || brandFromDomain;
+      // const brandParam = normalizeBrand(urlParams.get('brand')) || brandFromDomain; 
+      const brandParam  = urlParams.get('brand')  || 'Zumtobel';
 
       console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam, 'brand:', brandParam);
 
