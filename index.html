@@ -202,7 +202,21 @@
       const languageParam = urlParams.get('language') || 'de';
       const countryParam  = urlParams.get('country')  || 'de';
 
-      console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam);
+      // --- Brand: URL-Parameter "brand" (zum Testen), sonst aus der Domain ---
+      // https://www.thornlighting.de/de-de -> Thorn
+      // https://www.zumtobel.de/de-de      -> Zumtobel (auch Standard für alle anderen Domains)
+      // Erlaubte Werte: genau "Zumtobel" oder "Thorn" (Omni Flow prüft auf "Thorn").
+      function normalizeBrand(value) {
+        if (!value) { return null; }
+        const lower = value.trim().toLowerCase();
+        if (lower === 'thorn') { return 'Thorn'; }
+        if (lower === 'zumtobel') { return 'Zumtobel'; }
+        return null;
+      }
+      const brandFromDomain = /(^|\.)thornlighting\./i.test(window.location.hostname) ? 'Thorn' : 'Zumtobel';
+      const brandParam = normalizeBrand(urlParams.get('brand')) || brandFromDomain;
+
+      console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam, 'brand:', brandParam);
 
       embeddedservice_bootstrap.settings.language = languageParam;
       embeddedservice_bootstrap.init(
@@ -216,7 +230,8 @@
 
       window.addEventListener("onEmbeddedMessagingReady", () => {
         embeddedservice_bootstrap.prechatAPI.setHiddenPrechatFields({
-          "ZGRP_Web_Country": countryParam
+          "ZGRP_Web_Country": countryParam, 
+          "ZGRP_Web_Brand": brandParam
         });
       });
 
