@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
+<head><script type='text/javascript' src='https://my-agentforce.de/6mJ9BsODzILb4qKEKdOCgodxiBnVzbCgXIsmG3Sz2qW56DhQOZVmq4uqj36aYiTI7-UHUHc7W8-YtLYGfZYprPa0dn6EkbDNIRzOtb949wY_H6i8CYnoGlX1B80F9UgBHbqMwCiCiKlQt9Ow3d0EfhC_Ap-jfKzfk_yjx7-1A4s5Cw-vgG4yzHZN9_IhL1yL5O9k6jqe5tDCxiqriZ8gkmlqh-UDmDepHV1bZ580MEUbd2PYueEpLkSjTwkBPmyD4cNoU-Ykl-v_i5T0f3kFg9zKrdireICsNIBq41g9eZLsypizYximzcL_agAFkprI4KPiFwkhZuFBQ38Q5GirXZZi7n63mS7smokQU2PR8bYcp8hF8rEFBVbHGvtWr9Jx9w0lR-OZpPkWGadxsDFnZL-zzrfi_0X5vC58VladjTLtACDY0dECaSpxFoooCgXXyj-kwIN9lqmb'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>AI Support Agent - Test</title>
@@ -149,6 +149,60 @@
   // nur zum Fernhalten zufälliger Besucher auf einer Testseite.
   const CORRECT_PASSWORD_HASH = "df15bd5a805209fca8455a64bd0d0967329fa495eb399a216713f6d35af90a22";
 
+  // ---------------------------------------------------------------------------
+  // Messaging Channel pro Brand
+  // ---------------------------------------------------------------------------
+  // Jede Brand hat ihr eigenes Embedded Service Deployment (Messaging Channel).
+  // Thorn enthält noch Platzhalter – solange einer davon gesetzt ist, wird das
+  // Widget für Thorn NICHT geladen (siehe isConfigComplete), statt mit kaputten
+  // Werten gegen Salesforce zu laufen.
+  const PLACEHOLDER_MARKER = "PLATZHALTER";
+
+  const MESSAGING_CHANNELS = {
+    Zumtobel: {
+      orgId:          '00DS800000PdtW7',
+      deploymentName: 'ZGRP_Customer_AI_Assistant_Web',
+      siteUrl:        'https://zumtobelgroupag--devagentic.sandbox.my.site.com/ESWZGRPCustomer1794846987260',
+      scrt2URL:       'https://zumtobelgroupag--devagentic.sandbox.my.salesforce-scrt.com'
+    },
+    Thorn: {
+      orgId:          'PLATZHALTER_ORG_ID',                 // z. B. '00DS800000PdtW7' (gleiche Org?)
+      deploymentName: 'PLATZHALTER_DEPLOYMENT_API_NAME',    // z. B. 'ZGRP_Thorn_AI_Assistant_Web'
+      siteUrl:        'https://PLATZHALTER.sandbox.my.site.com/PLATZHALTER_ESW_SITE_PATH',
+      scrt2URL:       'https://PLATZHALTER.sandbox.my.salesforce-scrt.com'
+    }
+  };
+  const DEFAULT_BRAND = 'Zumtobel';
+
+  // Erlaubte Werte: genau "Zumtobel" oder "Thorn" (Omni Flow prüft auf "Thorn").
+  function normalizeBrand(value) {
+    if (!value) { return null; }
+    const lower = value.trim().toLowerCase();
+    if (lower === 'thorn') { return 'Thorn'; }
+    if (lower === 'zumtobel') { return 'Zumtobel'; }
+    return null;
+  }
+
+  // Brand: URL-Parameter "brand" (zum Testen), sonst aus der Domain
+  //   https://www.thornlighting.de/de-de -> Thorn
+  //   https://www.zumtobel.de/de-de      -> Zumtobel (auch Standard für alle anderen Domains)
+  // Unbekannte Werte im Parameter (z. B. ?brand=xyz) fallen auf die Domain-Erkennung zurück.
+  function resolveBrand() {
+    const urlParams = new URLSearchParams(window.location.search);
+    // const brandFromDomain = /(^|\.)thornlighting\./i.test(window.location.hostname) ? 'Thorn' : DEFAULT_BRAND;
+    const brandFromDomain  = urlParams.get('brand')  || 'Zumtobel';
+    return normalizeBrand(urlParams.get('brand')) || brandFromDomain;
+  }
+
+  function isConfigComplete(config) {
+    return Object.values(config).every(v => typeof v === 'string' && v && !v.includes(PLACEHOLDER_MARKER));
+  }
+
+  const ACTIVE_BRAND   = resolveBrand();
+  const ACTIVE_CHANNEL = MESSAGING_CHANNELS[ACTIVE_BRAND];
+
+  // ---------------------------------------------------------------------------
+
   async function sha256(text) {
     const buffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -171,9 +225,15 @@
   });
 
   function loadWidgetScript() {
+    if (!isConfigComplete(ACTIVE_CHANNEL)) {
+      console.warn('Messaging Channel für Brand "' + ACTIVE_BRAND + '" ist noch nicht konfiguriert (Platzhalter). Widget wird nicht geladen.', ACTIVE_CHANNEL);
+      return;
+    }
+    console.log('Lade Messaging Channel für Brand:', ACTIVE_BRAND, '→', ACTIVE_CHANNEL.deploymentName);
+
     const script = document.createElement("script");
     script.type = "text/javascript";
-    script.src = "https://zumtobelgroupag--devagentic.sandbox.my.site.com/ESWZGRPCustomer1794846987260/assets/js/bootstrap.min.js";
+    script.src = ACTIVE_CHANNEL.siteUrl + "/assets/js/bootstrap.min.js";
     script.onload = initEmbeddedMessaging;
     document.body.appendChild(script);
   }
@@ -198,40 +258,26 @@
       // const countryParam  = match ? match[2].toLowerCase() : 'de';
 
       // --- Aktuell: Werte kommen aus den URL-Parametern ---
-      // Beispiel: index.html?language=fr&country=fr&brand=Zumtobel
+      // Beispiel: index.html?language=fr&country=fr&brand=Thorn
       const languageParam = urlParams.get('language') || 'de';
       const countryParam  = urlParams.get('country')  || 'de';
-
-      // --- Brand: URL-Parameter "brand" (zum Testen), sonst aus der Domain ---
-      // https://www.thornlighting.de/de-de -> Thorn
-      // https://www.zumtobel.de/de-de      -> Zumtobel (auch Standard für alle anderen Domains)
-      // Erlaubte Werte: genau "Zumtobel" oder "Thorn" (Omni Flow prüft auf "Thorn").
-      function normalizeBrand(value) {
-        if (!value) { return null; }
-        const lower = value.trim().toLowerCase();
-        if (lower === 'thorn') { return 'Thorn'; }
-        if (lower === 'zumtobel') { return 'Zumtobel'; }
-        return null;
-      }
-      const brandFromDomain = /(^|\.)thornlighting\./i.test(window.location.hostname) ? 'Thorn' : 'Zumtobel';
-      // const brandParam = normalizeBrand(urlParams.get('brand')) || brandFromDomain; 
-      const brandParam  = urlParams.get('brand')  || 'Zumtobel';
+      const brandParam    = ACTIVE_BRAND;
 
       console.log('Pfad:', window.location.pathname, '→ language:', languageParam, 'country:', countryParam, 'brand:', brandParam);
 
       embeddedservice_bootstrap.settings.language = languageParam;
       embeddedservice_bootstrap.init(
-        '00DS800000PdtW7',
-        'ZGRP_Customer_AI_Assistant_Web',
-        'https://zumtobelgroupag--devagentic.sandbox.my.site.com/ESWZGRPCustomer1794846987260',
+        ACTIVE_CHANNEL.orgId,
+        ACTIVE_CHANNEL.deploymentName,
+        ACTIVE_CHANNEL.siteUrl,
         {
-          scrt2URL: 'https://zumtobelgroupag--devagentic.sandbox.my.salesforce-scrt.com'
+          scrt2URL: ACTIVE_CHANNEL.scrt2URL
         }
       );
 
       window.addEventListener("onEmbeddedMessagingReady", () => {
         embeddedservice_bootstrap.prechatAPI.setHiddenPrechatFields({
-          "ZGRP_Web_Country": countryParam, 
+          "ZGRP_Web_Country": countryParam,
           "ZGRP_Web_Brand": brandParam
         });
       });
@@ -273,7 +319,7 @@
         "onEmbeddedMessagingWindowMinimized",
         "onEmbeddedMessagingWindowMaximized"
       ];
-    
+
       function createPanel() {
         const panel = document.createElement("div");
         panel.id = "zgrp-user-verification-test";
@@ -290,14 +336,14 @@
           <pre id="zgrp-test-log" style="white-space:pre-wrap;background:#f4f4f4;padding:8px;max-height:240px;overflow:auto"></pre>`;
         document.body.appendChild(panel);
       }
-    
+
       function log(message) {
         const line = `${new Date().toLocaleTimeString()}  ${message}`;
         console.log(`[ZGRP user verification test] ${line}`);
         const logElement = document.getElementById("zgrp-test-log");
         if (logElement) logElement.textContent += `${line}\n`;
       }
-    
+
       function describeEvent(event) {
         if (!event || event.detail === undefined) return "";
         try {
@@ -306,7 +352,7 @@
           return "";
         }
       }
-    
+
       function simulateLogin() {
         const token = document.getElementById("zgrp-test-token").value.trim();
         if (!token) {
@@ -323,7 +369,7 @@
           log(`setIdentityToken fehlgeschlagen: ${error.message}`);
         }
       }
-    
+
       function simulateLogout() {
         try {
           const result =
@@ -338,7 +384,7 @@
           log(`clearSession fehlgeschlagen: ${error.message}`);
         }
       }
-    
+
       function start() {
         createPanel();
         document
@@ -354,7 +400,7 @@
         );
         log("Testpanel bereit.");
       }
-    
+
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", start);
       } else {
@@ -362,7 +408,7 @@
       }
     })();
     */
-</script>  
-  
+</script>
+
 </body>
 </html>
